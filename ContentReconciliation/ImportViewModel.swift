@@ -321,9 +321,15 @@ final class ImportViewModel: ObservableObject {
             return
         }
 
+        // Нет токена — нет данных: у записей без токена данные сбрасываются
+        let withoutToken = records.indices.filter { records[$0].token == nil }
+        for index in withoutToken {
+            resetCabinetFields(at: index)
+        }
         let indices = records.indices.filter { records[$0].token != nil }
         guard !indices.isEmpty else {
-            log("Нет токенов: сначала нажмите «Обновить токены»")
+            try? DataStore.save(records)
+            log("Нет токенов: сначала нажмите «Обновить токены». Данные без токенов сброшены")
             return
         }
 
@@ -335,7 +341,7 @@ final class ImportViewModel: ObservableObject {
         var failed = 0
 
         // Данные из API полностью заменяют прежние: поля, которых нет в ответе, сбрасываются.
-        // Записи без токена не трогаются.
+        // Записи без токена уже сброшены выше.
         for index in indices {
             let uid = records[index].uid
             guard let token = records[index].token else { continue }
@@ -361,7 +367,7 @@ final class ImportViewModel: ObservableObject {
 
         do {
             try DataStore.save(records)
-            log("Данные обновлены. Успешно: \(ok), с ошибкой: \(failed)")
+            log("Данные обновлены. Успешно: \(ok), с ошибкой: \(failed), сброшено без токена: \(withoutToken.count)")
         } catch {
             log("Ошибка сохранения файла данных: \(error.localizedDescription)")
         }
