@@ -20,6 +20,18 @@ final class ImportViewModel: ObservableObject {
     @Published var isFetchingTokens = false
     @Published var isFetchingData = false
 
+    /// Счётчики хода обновления токенов и данных, видны в интерфейсе.
+    @Published var tokenProgress = Progress()
+    @Published var dataProgress = Progress()
+
+    struct Progress: Equatable {
+        var total = 0
+        var done = 0
+        var ok = 0
+        var failed = 0
+        var isActive = false
+    }
+
     init() {
         log("Запуск приложения")
         do {
@@ -173,7 +185,11 @@ final class ImportViewModel: ObservableObject {
         }
 
         isFetchingTokens = true
-        defer { isFetchingTokens = false }
+        tokenProgress = Progress(total: records.count, isActive: true)
+        defer {
+            isFetchingTokens = false
+            tokenProgress.isActive = false
+        }
 
         log("Обновляю токены для \(records.count) пользователей…")
         let hadTokens = records.filter { $0.token != nil }.count
@@ -194,6 +210,9 @@ final class ImportViewModel: ObservableObject {
                 failed += 1
                 log("uid \(uid): ошибка, \(error.localizedDescription)")
             }
+            tokenProgress.done += 1
+            tokenProgress.ok = ok
+            tokenProgress.failed = failed
         }
 
         do {
@@ -334,7 +353,11 @@ final class ImportViewModel: ObservableObject {
         }
 
         isFetchingData = true
-        defer { isFetchingData = false }
+        dataProgress = Progress(total: indices.count, isActive: true)
+        defer {
+            isFetchingData = false
+            dataProgress.isActive = false
+        }
 
         log("Обновляю данные для \(indices.count) пользователей…")
         var ok = 0
@@ -363,6 +386,9 @@ final class ImportViewModel: ObservableObject {
                 failed += 1
                 log("uid \(uid): ошибка, \(error.localizedDescription)")
             }
+            dataProgress.done += 1
+            dataProgress.ok = ok
+            dataProgress.failed = failed
         }
 
         do {

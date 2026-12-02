@@ -44,6 +44,13 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if vm.tokenProgress.isActive || vm.tokenProgress.done > 0 {
+                ProgressCounter(title: "Токены", progress: vm.tokenProgress)
+            }
+            if vm.dataProgress.isActive || vm.dataProgress.done > 0 {
+                ProgressCounter(title: "Данные", progress: vm.dataProgress)
+            }
+
             HStack(spacing: 8) {
                 Button("Экспорт user info") {
                     Task { await vm.exportUserInfo() }
@@ -180,3 +187,47 @@ private struct RecordRow: View {
         .textSelection(.enabled)
     }
 }
+
+/// Строка хода обновления: «получено» зелёным, «ошибок» красным, «всего» серым.
+struct ProgressCounter: View {
+    let title: String
+    let progress: ImportViewModel.Progress
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(title + ":")
+                .font(.callout.weight(.semibold))
+            HStack(spacing: 4) {
+                Text("получено")
+                    .foregroundStyle(.secondary)
+                Text("\(progress.ok)")
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .foregroundStyle(.green)
+                    .monospacedDigit()
+            }
+            HStack(spacing: 4) {
+                Text("ошибок")
+                    .foregroundStyle(.secondary)
+                Text("\(progress.failed)")
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .foregroundStyle(progress.failed > 0 ? .red : .secondary)
+                    .monospacedDigit()
+            }
+            HStack(spacing: 4) {
+                Text("из")
+                    .foregroundStyle(.secondary)
+                Text("\(progress.total)")
+                    .font(.system(.body, design: .rounded).weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            if progress.isActive {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
