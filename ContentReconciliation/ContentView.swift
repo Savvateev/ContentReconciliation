@@ -12,7 +12,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
 
             HStack(spacing: 8) {
-                Button("Импорт UID Login…") {
+                Button("Обновить UID Login…") {
                     vm.showImporter = true
                 }
                 .keyboardShortcut("o", modifiers: .command)
@@ -23,12 +23,12 @@ struct ContentView: View {
                 }
                 .disabled(isBusy)
 
-                Button("Получить токены") {
+                Button("Обновить токены") {
                     Task { await vm.fetchTokens() }
                 }
                 .disabled(vm.records.isEmpty || isBusy)
 
-                Button("Получить данные") {
+                Button("Обновить данные") {
                     Task { await vm.fetchData() }
                 }
                 .disabled(vm.records.isEmpty || isBusy)

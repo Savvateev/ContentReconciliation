@@ -175,18 +175,22 @@ final class ImportViewModel: ObservableObject {
         isFetchingTokens = true
         defer { isFetchingTokens = false }
 
-        log("Получаю токены для \(records.count) пользователей…")
+        log("Обновляю токены для \(records.count) пользователей…")
+        let hadTokens = records.filter { $0.token != nil }.count
         var ok = 0
         var failed = 0
 
+        // Старый токен заменяется новым. Если запрос не удался, токен сбрасывается,
+        // чтобы в файле не осталось устаревшего значения.
         for index in records.indices {
             let uid = records[index].uid
             do {
-                let token = try await TokenService.fetchToken(uid: uid)
-                records[index].token = token
+                records[index].token = try await TokenService.fetchToken(uid: uid)
                 ok += 1
-                log("uid \(uid): токен получен")
             } catch {
+                // Без токена прежние данные абонента тоже не должны оставаться
+                records[index].token = nil
+                resetCabinetFields(at: index)
                 failed += 1
                 log("uid \(uid): ошибка, \(error.localizedDescription)")
             }
@@ -194,7 +198,7 @@ final class ImportViewModel: ObservableObject {
 
         do {
             try DataStore.save(records)
-            log("Токены сохранены в файл данных. Успешно: \(ok), с ошибкой: \(failed)")
+            log("Токены обновлены. Было: \(hadTokens), получено: \(ok), с ошибкой: \(failed)")
         } catch {
             log("Ошибка сохранения файла данных: \(error.localizedDescription)")
         }
@@ -244,7 +248,7 @@ final class ImportViewModel: ObservableObject {
         let withData = records.filter { $0.address != nil || $0.subscriptions != nil }.count
         log("Экспорт статистики: записей \(records.count), с данными из cabinet/user: \(withData)")
         if withData < records.count {
-            log("Внимание: у \(records.count - withData) записей нет данных, нажмите «Получить данные»")
+            log("Внимание: у \(records.count - withData) записей нет данных, нажмите «Обновить данные»")
         }
 
         let rows = AnalysisReport.build(records)
@@ -271,7 +275,7 @@ final class ImportViewModel: ObservableObject {
     func exportUserInfo() async {
         guard let record = records.first(where: { $0.token != nil }),
               let token = record.token else {
-            log("Нет токена: сначала нажмите «Получить токены»")
+            log("Нет токена: сначала нажмите «Обновить токены»")
             return
         }
 
@@ -297,6 +301,20 @@ final class ImportViewModel: ObservableObject {
 
     /// Получает данные пользователя по токену для каждой записи и сохраняет их в файл данных.
     /// Персональные данные в журнал не пишутся.
+    /// Сбрасывает поля, пришедшие из cabinet/user, чтобы не оставлять прежние данные при ошибке.
+    private func resetCabinetFields(at index: Int) {
+        records[index].user = nil
+        records[index].fio = nil
+        records[index].phone = nil
+        records[index].address = nil
+        records[index].mobTel = nil
+        records[index].smsTel = nil
+        records[index].activated = nil
+        records[index].blocked = nil
+        records[index].password = nil
+        records[index].subscriptions = nil
+    }
+
     func fetchData() async {
         guard !records.isEmpty else {
             log("Нет записей: сначала выполните импорт")
@@ -305,17 +323,19 @@ final class ImportViewModel: ObservableObject {
 
         let indices = records.indices.filter { records[$0].token != nil }
         guard !indices.isEmpty else {
-            log("Нет токенов: сначала нажмите «Получить токены»")
+            log("Нет токенов: сначала нажмите «Обновить токены»")
             return
         }
 
         isFetchingData = true
         defer { isFetchingData = false }
 
-        log("Получаю данные для \(indices.count) пользователей…")
+        log("Обновляю данные для \(indices.count) пользователей…")
         var ok = 0
         var failed = 0
 
+        // Данные из API полностью заменяют прежние: поля, которых нет в ответе, сбрасываются.
+        // Записи без токена не трогаются.
         for index in indices {
             let uid = records[index].uid
             guard let token = records[index].token else { continue }
@@ -332,8 +352,8 @@ final class ImportViewModel: ObservableObject {
                 records[index].password = info.password
                 records[index].subscriptions = info.subscriptions
                 ok += 1
-                log("uid \(uid): данные получены, подписок: \(info.subscriptions.count)")
             } catch {
+                resetCabinetFields(at: index)
                 failed += 1
                 log("uid \(uid): ошибка, \(error.localizedDescription)")
             }
@@ -341,7 +361,7 @@ final class ImportViewModel: ObservableObject {
 
         do {
             try DataStore.save(records)
-            log("Данные сохранены в файл данных. Успешно: \(ok), с ошибкой: \(failed)")
+            log("Данные обновлены. Успешно: \(ok), с ошибкой: \(failed)")
         } catch {
             log("Ошибка сохранения файла данных: \(error.localizedDescription)")
         }
