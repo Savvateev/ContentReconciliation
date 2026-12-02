@@ -115,34 +115,36 @@ struct ContentView: View {
         }
         .padding()
         .frame(minWidth: 700, minHeight: 600)
-        .fileImporter(
-            isPresented: $vm.showImporter,
-            allowedContentTypes: [xlsxType],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first {
-                    vm.importFile(url)
+        // Каждый импортёр — на своём представлении: два fileImporter на одном
+        // представлении на macOS не открываются оба, и выбор файла не срабатывает.
+        .background(
+            Color.clear.fileImporter(
+                isPresented: $vm.showImporter,
+                allowedContentTypes: [xlsxType],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first { vm.importFile(url) }
+                case .failure(let error):
+                    vm.log("Выбор файла отменён или с ошибкой: \(error.localizedDescription)")
                 }
-            case .failure(let error):
-                vm.log("Выбор файла отменён или с ошибкой: \(error.localizedDescription)")
             }
-        }
-        .fileImporter(
-            isPresented: $vm.showRequestsImporter,
-            allowedContentTypes: [xlsxType],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first {
-                    vm.importRequests(url)
+        )
+        .background(
+            Color.clear.fileImporter(
+                isPresented: $vm.showRequestsImporter,
+                allowedContentTypes: [xlsxType],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first { vm.importRequests(url) }
+                case .failure(let error):
+                    vm.log("Выбор файла заявок отменён или с ошибкой: \(error.localizedDescription)")
                 }
-            case .failure(let error):
-                vm.log("Выбор файла заявок отменён или с ошибкой: \(error.localizedDescription)")
             }
-        }
+        )
     }
 }
 

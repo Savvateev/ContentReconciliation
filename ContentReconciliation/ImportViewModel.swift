@@ -127,39 +127,37 @@ final class ImportViewModel: ObservableObject {
                 self.log(message)
             }
 
-            log("Проверяю уникальность uid и сохраняю записи…")
-            var added = 0
-            var updated = 0
-            var skippedDuplicates = 0
+            // Новый файл полностью заменяет прежний набор абонентов.
+            // Поля из API (токен, ФИО, подписки) сохраняются для тех uid, что есть в новом файле;
+            // абоненты, которых нет в файле, удаляются.
+            log("Заменяю набор абонентов данными из файла…")
             var seenInFile = Set<String>()
-            var merged = records
-            // Индекс по uid. Если в data.json уже есть дубли, не падаем: берём первую запись
-            var indexByUID: [String: Int] = [:]
-            for (index, record) in merged.enumerated() where indexByUID[record.uid] == nil {
-                indexByUID[record.uid] = index
+            var skippedDuplicates = 0
+            var previousByUID: [String: UserRecord] = [:]
+            for record in records where previousByUID[record.uid] == nil {
+                previousByUID[record.uid] = record
             }
 
+            var merged: [UserRecord] = []
             for item in imported {
                 // Повтор uid внутри самого файла: берём первую строку
                 if !seenInFile.insert(item.uid).inserted {
                     skippedDuplicates += 1
                     continue
                 }
-                if let index = indexByUID[item.uid] {
-                    // Существующая запись: обновляем данные из файла, поля из API не трогаем
-                    merged[index].login = item.login
-                    merged[index].status = item.status
-                    updated += 1
+                if var kept = previousByUID[item.uid] {
+                    kept.login = item.login
+                    kept.status = item.status
+                    merged.append(kept)
                 } else {
-                    indexByUID[item.uid] = merged.count
                     merged.append(item)
-                    added += 1
                 }
             }
 
+            let removed = previousByUID.keys.filter { !seenInFile.contains($0) }.count
             try DataStore.save(merged)
             records = merged
-            log("Добавлено: \(added), обновлено: \(updated), повторов uid в файле пропущено: \(skippedDuplicates)")
+            log("Записано: \(merged.count), было: \(previousByUID.count), убрано отсутствующих в файле: \(removed), повторов uid в файле пропущено: \(skippedDuplicates)")
             log("Готово. Всего записей в файле данных: \(merged.count)")
         } catch {
             log("Ошибка импорта: \(error.localizedDescription)")
