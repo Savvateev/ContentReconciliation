@@ -69,22 +69,16 @@ enum SmotreshkaReconciliation {
     }
 
     /// Совпадают ли две подписки (из Смотрешки и из приложения).
-    /// - Если обе входят в одну пару из `subscriptionPairs`, они совпадают. Пары сравниваются только между собой.
-    /// - Иначе сравниваются названия без текста в скобках (круглых и квадратных): совпадение подстроки в любую сторону.
+    /// Сначала из названий удаляется всё в круглых и квадратных скобках (вложенные — тоже),
+    /// затем проверяется совпадение подстроки в любую сторону, без учёта регистра и пробелов.
     static func sameSubscription(_ a: String, _ b: String) -> Bool {
-        if let ga = pairGroup[normalize(a)], let gb = pairGroup[normalize(b)] {
-            return ga == gb
-        }
-        let ka = strippedKey(a)
-        let kb = strippedKey(b)
-        // Пробелы не учитываются: «Комбо Микс + PREMIER» совпадает с «Комбо микс+PREMIER»
-        let wa = ka.filter { !$0.isWhitespace }
-        let wb = kb.filter { !$0.isWhitespace }
+        let wa = strippedKey(a).filter { !$0.isWhitespace }
+        let wb = strippedKey(b).filter { !$0.isWhitespace }
         guard !wa.isEmpty, !wb.isEmpty else { return false }
         return wa.contains(wb) || wb.contains(wa)
     }
 
-    /// Название без скобок: текст в круглых и квадратных скобках удаляется (вложенные — тоже), остальное нормализуется.
+    /// Название без скобок: текст в круглых и квадратных скобках удаляется, остальное нормализуется.
     static func strippedKey(_ s: String) -> String {
         var stripped = s
         while let range = stripped.range(of: "\\([^()]*\\)|\\[[^\\[\\]]*\\]", options: .regularExpression) {
@@ -92,25 +86,6 @@ enum SmotreshkaReconciliation {
         }
         return normalize(stripped)
     }
-
-    /// Пары названий, которые считаются одной подпиской: каждая пара — список вариантов написания.
-    /// Названия сравниваются в нормализованном виде (нижний регистр, пробелы схлопнуты).
-    static let subscriptionPairs: [[String]] = [
-        ["Третий Бандл + ivi (Абонемент) (Архив)", "Третий Бандл + START(Новый день)"],
-        ["Стандарт ТМ", "[2026]Стандарт+Premier"],
-        ["Комбо Люкс + PREMIER + Amediateka (old Лучшее от more.tv)", "[new3]Комбо люкс + PREMIER+лучшее от more.tv"],
-    ]
-
-    /// Нормализованное название → номер пары.
-    static let pairGroup: [String: Int] = {
-        var map: [String: Int] = [:]
-        for (index, group) in subscriptionPairs.enumerated() {
-            for name in group {
-                map[normalize(name)] = index
-            }
-        }
-        return map
-    }()
 
     /// Название подписки для сравнения: нижний регистр, пробелы схлопнуты.
     static func normalize(_ s: String) -> String {
