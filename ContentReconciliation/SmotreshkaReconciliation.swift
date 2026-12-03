@@ -17,7 +17,8 @@ struct SmotreshkaResult {
     var smotreshkaRows: Int = 0          // всех строк с логином в отчёте Смотрешки (открытые + закрытые)
     var closedRows: Int = 0              // строк с непустой датой закрытия (считаются отсутствующими)
     var matchedRows: Int = 0             // строк Смотрешки, совпавших с приложением по логину и подписке
-    var unmatchedRows: [SmotreshkaRow] = []   // открытые строки Смотрешки без совпадения в приложении
+    var unmatchedRows: [SmotreshkaRow] = []   // логин есть в приложении, но подписка не совпала
+    var loginMissingRows: [SmotreshkaRow] = [] // логина из Смотрешки нет в данных приложения
     var appOnlyRecords: [UserRecord] = []     // записи приложения без строки Смотрешки
 }
 
@@ -46,7 +47,11 @@ enum SmotreshkaReconciliation {
         }
 
         for row in rows {
-            let subs = appSubs[row.login] ?? []
+            guard let subs = appSubs[row.login] else {
+                // Логина нет в приложении: отдельный список
+                result.loginMissingRows.append(row)
+                continue
+            }
             let found = subs.contains { sameSubscription(row.subscription, $0) }
             if found {
                 result.matchedRows += 1
@@ -133,6 +138,15 @@ enum SmotreshkaReconciliation {
                 .flatMap { ($0.subscriptions ?? []).map { $0.name } }
                 .joined(separator: " | ")
             lines.append([row.login, row.subscription, appSubs].map(escape).joined(separator: ";"))
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// CSV для логинов из Смотрешки, которых нет в данных приложения: логин / подписка Смотрешки.
+    static func csvLoginMissing(_ result: SmotreshkaResult) -> String {
+        var lines = ["Логин;Подписка Смотрешки"]
+        for row in result.loginMissingRows {
+            lines.append([row.login, row.subscription].map(escape).joined(separator: ";"))
         }
         return lines.joined(separator: "\n") + "\n"
     }

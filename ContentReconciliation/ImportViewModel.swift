@@ -119,6 +119,7 @@ final class ImportViewModel: ObservableObject {
             )
             log("Сверка Смотрешки: строк с логином \(result.smotreshkaRows), с датой закрытия \(result.closedRows), открытых \(read.rows.count)")
             log("Совпало со строками приложения: \(result.matchedRows), не найдено в приложении: \(result.unmatchedRows.count)")
+            log("Логина нет в приложении: \(result.loginMissingRows.count)")
             log("Записей приложения без строки Смотрешки: \(result.appOnlyRecords.count)")
 
             guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else {
@@ -131,6 +132,14 @@ final class ImportViewModel: ObservableObject {
             data.append(Data(csv.utf8))
             try data.write(to: fileURL, options: .atomic)
             log("Сверка сохранена: \(fileURL.path)")
+
+            // Логины из Смотрешки, которых нет в приложении: отдельный файл
+            let loginCSV = SmotreshkaReconciliation.csvLoginMissing(result)
+            let loginURL = downloads.appendingPathComponent("smotreshka_logins_missing.csv")
+            var loginData = Data([0xEF, 0xBB, 0xBF])
+            loginData.append(Data(loginCSV.utf8))
+            try loginData.write(to: loginURL, options: .atomic)
+            log("Логины без записей в приложении сохранены: \(loginURL.path)")
         } catch {
             log("Ошибка сверки Смотрешки: \(error.localizedDescription)")
         }
