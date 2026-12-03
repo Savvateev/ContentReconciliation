@@ -72,9 +72,8 @@ enum SmotreshkaReconciliation {
     }
 
     /// Ключ подписки для сравнения.
-    /// 1. Исходное название (нормализованное) ищется в таблице синонимов: точные пары имеют приоритет.
-    /// 2. Иначе текст в круглых скобках удаляется (включая вложенные), и ключ снова ищется в таблице.
-    /// Так «Третий Бандл + START (Абонемент) (old ivi) (Архив)» не смешивается с парой «START(Новый день)».
+    /// 1. Если исходное название (нормализованное) входит в пары синонимов, берётся каноническое имя пары.
+    /// 2. Иначе текст в круглых скобках удаляется (включая вложенные), остальное нормализуется.
     static func subscriptionKey(_ s: String) -> String {
         let raw = normalize(s)
         if let canonical = synonyms[raw] { return canonical }
@@ -83,8 +82,7 @@ enum SmotreshkaReconciliation {
         while let range = stripped.range(of: "\\([^()]*\\)", options: .regularExpression) {
             stripped.removeSubrange(range)
         }
-        let key = normalize(stripped)
-        return synonyms[key] ?? key
+        return normalize(stripped)
     }
 
     /// Пары названий, которые считаются одной подпиской. Левая часть — название из Смотрешки,
