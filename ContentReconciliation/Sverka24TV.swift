@@ -36,9 +36,13 @@ enum Sverka24TV {
 
     // MARK: - Расчёт
 
-    /// Ключ номера: только цифры, без первой.
+    /// Ключ номера: только цифры. Если номер начинается с 7, эта цифра меняется на 8.
+    /// Затем первая цифра отбрасывается, и по остатку идёт сравнение.
     static func phoneKey(_ s: String) -> String {
-        let digits = s.filter { $0.isASCII && $0.isNumber }
+        var digits = String(s.filter { $0.isASCII && $0.isNumber })
+        if digits.hasPrefix("7") {
+            digits = "8" + digits.dropFirst()
+        }
         return String(digits.dropFirst())
     }
 
