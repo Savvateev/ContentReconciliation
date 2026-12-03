@@ -234,7 +234,7 @@ enum SmotreshkaReader {
         return (rows, closed)
     }
 
-    fileprivate static func normalizeHeader(_ s: String) -> String {
+    static func normalizeHeader(_ s: String) -> String {
         s.replacingOccurrences(of: "\u{00A0}", with: " ")
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
