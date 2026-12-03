@@ -19,6 +19,7 @@ final class ImportViewModel: ObservableObject {
     @Published var requests: [ServiceRequest] = []
     @Published var showRequestsImporter = false
     @Published var showSmotreshkaImporter = false
+    @Published var show24TVImporter = false
     @Published var isFetchingTokens = false
     @Published var isFetchingData = false
 
@@ -142,6 +143,43 @@ final class ImportViewModel: ObservableObject {
             log("Логины без записей в приложении сохранены: \(loginURL.path)")
         } catch {
             log("Ошибка сверки Смотрешки: \(error.localizedDescription)")
+        }
+    }
+
+    /// Сверка с файлом 24TV: только строки, у которых дата конца — последний день месяца.
+    /// Результат: статистика в журнале и CSV с несовпавшими строками в Загрузках (sverka_24tv.csv).
+    func reconcile24TV(_ url: URL) {
+        log("Выбран файл 24TV: \(url.lastPathComponent)")
+
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+
+        guard !records.isEmpty else {
+            log("Сверка 24TV: записей приложения нет, сначала выполните импорт UID Login")
+            return
+        }
+
+        do {
+            let rows = try Sverka24TV.read(from: url.path) { message in
+                self.log(message)
+            }
+            let result = Sverka24TV.evaluate(rows: rows, appRecords: records)
+            log("Сверка 24TV: строк \(result.totalRows), проверено (дата конца — последний день месяца) \(result.checked)")
+            log("Пропущено: дата конца не последний день месяца \(result.notLastDay), дата не распознана \(result.noDate)")
+            log("Совпало: \(result.matched), номера нет в приложении: \(result.phoneMissing), подписка не совпала: \(result.subscriptionMismatch)")
+
+            guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else {
+                log("Ошибка сверки 24TV: папка «Загрузки» не найдена")
+                return
+            }
+            let csv = Sverka24TV.csv(result.outcomes)
+            let fileURL = downloads.appendingPathComponent("sverka_24tv.csv")
+            var data = Data([0xEF, 0xBB, 0xBF])
+            data.append(Data(csv.utf8))
+            try data.write(to: fileURL, options: .atomic)
+            log("Сверка 24TV сохранена: \(fileURL.path)")
+        } catch {
+            log("Ошибка сверки 24TV: \(error.localizedDescription)")
         }
     }
 

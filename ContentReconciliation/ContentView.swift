@@ -77,6 +77,11 @@ struct ContentView: View {
                 }
                 .disabled(vm.records.isEmpty || isBusy)
 
+                Button("Сверка 24TV") {
+                    vm.show24TVImporter = true
+                }
+                .disabled(vm.records.isEmpty || isBusy)
+
                 Button("Проверить подписку") {
                     showSubscriptionCheck = true
                 }
@@ -156,6 +161,20 @@ struct ContentView: View {
                     if let url = urls.first { vm.importFile(url) }
                 case .failure(let error):
                     vm.log("Выбор файла отменён или с ошибкой: \(error.localizedDescription)")
+                }
+            }
+        )
+        .background(
+            Color.clear.fileImporter(
+                isPresented: $vm.show24TVImporter,
+                allowedContentTypes: [xlsxType],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first { vm.reconcile24TV(url) }
+                case .failure(let error):
+                    vm.log("Выбор файла 24TV отменён или с ошибкой: \(error.localizedDescription)")
                 }
             }
         )
