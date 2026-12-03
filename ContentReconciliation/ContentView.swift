@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @StateObject private var vm = ImportViewModel()
+    @State private var showSubscriptionCheck = false
 
     private let xlsxType = UTType(filenameExtension: "xlsx") ?? .data
 
@@ -76,6 +77,11 @@ struct ContentView: View {
                 }
                 .disabled(vm.records.isEmpty || isBusy)
 
+                Button("Проверить подписку") {
+                    showSubscriptionCheck = true
+                }
+                .disabled(vm.records.isEmpty || isBusy)
+
                 Spacer()
             }
 
@@ -127,6 +133,11 @@ struct ContentView: View {
         }
         .padding()
         .frame(minWidth: 700, minHeight: 600)
+        .sheet(isPresented: $showSubscriptionCheck) {
+            SubscriptionCheckSheet(records: vm.records) {
+                showSubscriptionCheck = false
+            }
+        }
         .sheet(item: $vm.failure) { failure in
             FailureSheet(failure: failure) { action in
                 vm.resolveFailure(action)
