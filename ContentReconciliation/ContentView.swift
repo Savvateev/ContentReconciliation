@@ -122,6 +122,11 @@ struct ContentView: View {
         }
         .padding()
         .frame(minWidth: 700, minHeight: 600)
+        .sheet(item: $vm.failure) { failure in
+            FailureSheet(failure: failure) { action in
+                vm.resolveFailure(action)
+            }
+        }
         // Каждый импортёр — на своём представлении: два fileImporter на одном
         // представлении на macOS не открываются оба, и выбор файла не срабатывает.
         .background(
@@ -228,6 +233,59 @@ struct ProgressCounter: View {
             Spacer()
         }
         .padding(.horizontal, 4)
+    }
+}
+
+/// Окно ошибки запроса: подробности и кнопки «Повторить» / «Пропустить».
+struct FailureSheet: View {
+    let failure: ImportViewModel.FetchFailure
+    let onAction: (ImportViewModel.FailureAction) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Ошибка: \(failure.stage.lowercased())")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.red)
+
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                row("Время", failure.time)
+                row("uid", failure.uid)
+                row("Логин", failure.login.isEmpty ? "—" : failure.login)
+                row("Запрос", failure.endpoint)
+            }
+
+            GroupBox("Подробности") {
+                ScrollView {
+                    Text(failure.details)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                        .padding(4)
+                }
+                .frame(minHeight: 120, maxHeight: 220)
+            }
+
+            HStack {
+                Spacer()
+                Button("Пропустить") { onAction(.skip) }
+                    .keyboardShortcut(.cancelAction)
+                Button("Повторить") { onAction(.retry) }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 520)
+        .interactiveDismissDisabled()
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        GridRow {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .textSelection(.enabled)
+        }
     }
 }
 

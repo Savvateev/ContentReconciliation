@@ -24,6 +24,25 @@ final class ImportViewModel: ObservableObject {
     @Published var tokenProgress = Progress()
     @Published var dataProgress = Progress()
 
+    /// Ошибка запроса, ожидающая решения пользователя (окно с кнопками).
+    @Published var failure: FetchFailure?
+    private var failureContinuation: CheckedContinuation<FailureAction, Never>?
+
+    enum FailureAction {
+        case retry
+        case skip
+    }
+
+    struct FetchFailure: Identifiable {
+        let id = UUID()
+        let stage: String          // «Токен» или «Данные»
+        let uid: String
+        let login: String
+        let endpoint: String
+        let time: String
+        let details: String
+    }
+
     struct Progress: Equatable {
         var total = 0
         var done = 0
@@ -200,15 +219,17 @@ final class ImportViewModel: ObservableObject {
         // чтобы в файле не осталось устаревшего значения.
         for index in records.indices {
             let uid = records[index].uid
-            do {
-                records[index].token = try await TokenService.fetchToken(uid: uid)
+            let login = records[index].login
+            if let token = await withRetryOrSkip(stage: "Токен", uid: uid, login: login, endpoint: TokenService.endpoint.absoluteString, operation: {
+                try await TokenService.fetchToken(uid: uid)
+            }) {
+                records[index].token = token
                 ok += 1
-            } catch {
-                // Без токена прежние данные абонента тоже не должны оставаться
+            } else {
+                // Пропущено: без токена прежние данные абонента тоже не должны оставаться
                 records[index].token = nil
                 resetCabinetFields(at: index)
                 failed += 1
-                log("uid \(uid): ошибка, \(error.localizedDescription)")
             }
             tokenProgress.done += 1
             tokenProgress.ok = ok
@@ -320,6 +341,50 @@ final class ImportViewModel: ObservableObject {
 
     /// Получает данные пользователя по токену для каждой записи и сохраняет их в файл данных.
     /// Персональные данные в журнал не пишутся.
+    /// Выполняет запрос. При ошибке показывает окно: «Повторить» снова вызывает запрос,
+    /// «Пропустить» возвращает nil. Цикл ждёт решения, поэтому кнопки обновления заблокированы.
+    private func withRetryOrSkip<T>(stage: String, uid: String, login: String, endpoint: String,
+                                    operation: () async throws -> T) async -> T? {
+        while true {
+            do {
+                return try await operation()
+            } catch {
+                let action = await askFailureAction(stage: stage, uid: uid, login: login, endpoint: endpoint, error: error)
+                if action == .skip {
+                    log("uid \(uid): пропущен после ошибки (\(stage.lowercased()))")
+                    return nil
+                }
+                log("uid \(uid): повтор запроса (\(stage.lowercased()))")
+            }
+        }
+    }
+
+    private func askFailureAction(stage: String, uid: String, login: String, endpoint: String, error: Error) async -> FailureAction {
+        let time = Date.now.formatted(date: .omitted, time: .standard)
+        let details = Self.describe(error)
+        log("uid \(uid): ошибка (\(stage.lowercased())), \(details)")
+        return await withCheckedContinuation { continuation in
+            failureContinuation = continuation
+            failure = FetchFailure(stage: stage, uid: uid, login: login, endpoint: endpoint, time: time, details: details)
+        }
+    }
+
+    /// Вызывается кнопками окна ошибки.
+    func resolveFailure(_ action: FailureAction) {
+        guard let continuation = failureContinuation else { return }
+        failureContinuation = nil
+        failure = nil
+        continuation.resume(returning: action)
+    }
+
+    /// Текст ошибки с кодом: для сетевых ошибок — код URLError, для сервисов — код ответа и тело.
+    static func describe(_ error: Error) -> String {
+        if let urlError = error as? URLError {
+            return "сетевая ошибка \(urlError.code.rawValue): \(urlError.localizedDescription)"
+        }
+        return error.localizedDescription
+    }
+
     /// Сбрасывает поля, пришедшие из cabinet/user, чтобы не оставлять прежние данные при ошибке.
     private func resetCabinetFields(at index: Int) {
         records[index].user = nil
@@ -368,8 +433,10 @@ final class ImportViewModel: ObservableObject {
         for index in indices {
             let uid = records[index].uid
             guard let token = records[index].token else { continue }
-            do {
-                let info = try await CabinetService.fetchUser(token: token)
+            let login = records[index].login
+            if let info = await withRetryOrSkip(stage: "Данные", uid: uid, login: login, endpoint: CabinetService.endpoint.absoluteString, operation: {
+                try await CabinetService.fetchUser(token: token)
+            }) {
                 records[index].user = info.user
                 records[index].fio = info.fio
                 records[index].phone = info.phone
@@ -381,10 +448,9 @@ final class ImportViewModel: ObservableObject {
                 records[index].password = info.password
                 records[index].subscriptions = info.subscriptions
                 ok += 1
-            } catch {
+            } else {
                 resetCabinetFields(at: index)
                 failed += 1
-                log("uid \(uid): ошибка, \(error.localizedDescription)")
             }
             dataProgress.done += 1
             dataProgress.ok = ok
