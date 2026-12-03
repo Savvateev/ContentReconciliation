@@ -8,6 +8,7 @@
 import Foundation
 import SwiftUI
 import Combine
+import AppKit
 
 
 @MainActor
@@ -366,6 +367,8 @@ final class ImportViewModel: ObservableObject {
         return await withCheckedContinuation { continuation in
             failureContinuation = continuation
             failure = FetchFailure(stage: stage, uid: uid, login: login, endpoint: endpoint, time: time, details: details)
+            // Звуковой сигнал один раз на каждую ошибку, пока окно ждёт решения
+            NSSound(named: "Basso")?.play()
         }
     }
 
