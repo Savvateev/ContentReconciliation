@@ -18,6 +18,7 @@ final class ImportViewModel: ObservableObject {
     @Published var showImporter = false
     @Published var requests: [ServiceRequest] = []
     @Published var showRequestsImporter = false
+    @Published var showSmotreshkaImporter = false
     @Published var isFetchingTokens = false
     @Published var isFetchingData = false
 
@@ -91,6 +92,47 @@ final class ImportViewModel: ObservableObject {
             log("Заявки: записано \(imported.count), было \(previousCount), убрано отсутствующих в файле \(removed)")
         } catch {
             log("Ошибка импорта заявок: \(error.localizedDescription)")
+        }
+    }
+
+    /// Сверка с отчётом Смотрешки: строки без даты закрытия сравниваются с записями приложения.
+    /// Результат: статистика в журнале и CSV в Загрузках (smotreshka_sverka.csv).
+    func reconcileSmotreshka(_ url: URL) {
+        log("Выбран отчёт Смотрешки: \(url.lastPathComponent)")
+
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+
+        guard !records.isEmpty else {
+            log("Сверка: записей приложения нет, сначала выполните импорт UID Login")
+            return
+        }
+
+        do {
+            let read = try SmotreshkaReader.read(from: url.path) { message in
+                self.log(message)
+            }
+            let result = SmotreshkaReconciliation.reconcile(
+                rows: read.rows,
+                closedCount: read.closedCount,
+                appRecords: records
+            )
+            log("Сверка Смотрешки: строк с логином \(result.smotreshkaRows), с датой закрытия \(result.closedRows), открытых \(read.rows.count)")
+            log("Совпало со строками приложения: \(result.matchedRows), не найдено в приложении: \(result.unmatchedRows.count)")
+            log("Записей приложения без строки Смотрешки: \(result.appOnlyRecords.count)")
+
+            guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first else {
+                log("Ошибка сверки: папка «Загрузки» не найдена")
+                return
+            }
+            let csv = SmotreshkaReconciliation.csv(result, appRecords: records)
+            let fileURL = downloads.appendingPathComponent("smotreshka_sverka.csv")
+            var data = Data([0xEF, 0xBB, 0xBF])
+            data.append(Data(csv.utf8))
+            try data.write(to: fileURL, options: .atomic)
+            log("Сверка сохранена: \(fileURL.path)")
+        } catch {
+            log("Ошибка сверки Смотрешки: \(error.localizedDescription)")
         }
     }
 

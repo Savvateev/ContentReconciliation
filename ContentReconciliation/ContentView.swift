@@ -71,6 +71,11 @@ struct ContentView: View {
                 }
                 .disabled(vm.records.isEmpty || isBusy)
 
+                Button("Сверка Смотрешка") {
+                    vm.showSmotreshkaImporter = true
+                }
+                .disabled(vm.records.isEmpty || isBusy)
+
                 Spacer()
             }
 
@@ -140,6 +145,20 @@ struct ContentView: View {
                     if let url = urls.first { vm.importFile(url) }
                 case .failure(let error):
                     vm.log("Выбор файла отменён или с ошибкой: \(error.localizedDescription)")
+                }
+            }
+        )
+        .background(
+            Color.clear.fileImporter(
+                isPresented: $vm.showSmotreshkaImporter,
+                allowedContentTypes: [xlsxType],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first { vm.reconcileSmotreshka(url) }
+                case .failure(let error):
+                    vm.log("Выбор файла Смотрешки отменён или с ошибкой: \(error.localizedDescription)")
                 }
             }
         )
