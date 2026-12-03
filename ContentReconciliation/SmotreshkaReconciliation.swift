@@ -41,13 +41,13 @@ enum SmotreshkaReconciliation {
         var appSubs: [String: [String]] = [:]
         for record in appRecords {
             let key = loginKey(record.login)
-            let names = (record.subscriptions ?? []).map { normalize($0.name) }
+            let names = (record.subscriptions ?? []).map { subscriptionKey($0.name) }
             appSubs[key, default: []].append(contentsOf: names)
         }
 
         for row in rows {
             let subs = appSubs[row.login] ?? []
-            let wanted = normalize(row.subscription)
+            let wanted = subscriptionKey(row.subscription)
             let found = subs.contains { app in
                 !wanted.isEmpty && !app.isEmpty && (app.contains(wanted) || wanted.contains(app))
             }
@@ -69,6 +69,16 @@ enum SmotreshkaReconciliation {
     static func loginKey(_ login: String) -> String {
         let trimmed = login.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return trimmed.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? trimmed
+    }
+
+    /// Ключ подписки для сравнения: текст в круглых скобках удаляется (включая вложенные),
+    /// затем нормализация. Например, «Третий Бандл + START (Абонемент) (Архив)» → «третий бандл + start».
+    static func subscriptionKey(_ s: String) -> String {
+        var result = s
+        while let range = result.range(of: "\\([^()]*\\)", options: .regularExpression) {
+            result.removeSubrange(range)
+        }
+        return normalize(result)
     }
 
     /// Название подписки для сравнения: нижний регистр, пробелы схлопнуты.
