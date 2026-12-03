@@ -11,14 +11,14 @@ import CoreXLSX
 /// Абонент находится по номеру телефона без первой цифры.
 enum Sverka24TV {
 
-    struct Row {
+    struct SubscriberRow {
         let phone: String          // номер из файла, как он записан
         let subscription: String   // «Пакет»
         let endText: String        // «Дата конца», как записана
     }
 
     struct Outcome {
-        let row: Row
+        let row: SubscriberRow
         let status: String         // «совпало», «номера нет в приложении», «подписка не совпадает»
         let appSubscriptions: String
     }
@@ -42,7 +42,7 @@ enum Sverka24TV {
         return String(digits.dropFirst())
     }
 
-    static func evaluate(rows: [Row], appRecords: [UserRecord]) -> Result {
+    static func evaluate(rows: [SubscriberRow], appRecords: [UserRecord]) -> Result {
         var result = Result()
 
         // Ключ номера → записи приложения. Номер ищется по телефону, мобильному и SMS-номеру.
@@ -128,7 +128,7 @@ enum Sverka24TV {
 
     // MARK: - Чтение файла
 
-    static func read(from path: String, progress: (String) -> Void) throws -> [Row] {
+    static func read(from path: String, progress: (String) -> Void) throws -> [SubscriberRow] {
         progress("Открываю файл 24TV…")
         guard let file = XLSXFile(filepath: path) else {
             throw ImportError.cannotOpen(path)
@@ -174,11 +174,11 @@ enum Sverka24TV {
         }
         progress("Строка заголовков: \(headerIndex + 1)")
 
-        var result: [Row] = []
+        var result: [SubscriberRow] = []
         for row in rows.dropFirst(headerIndex + 1) {
             let phone = value(in: row, column: phoneColumn, sharedStrings)
             guard !phone.isEmpty else { continue }
-            result.append(Row(
+            result.append(SubscriberRow(
                 phone: phone,
                 subscription: value(in: row, column: subColumn, sharedStrings),
                 endText: value(in: row, column: endColumn, sharedStrings)
@@ -211,7 +211,7 @@ enum Sverka24TV {
         return cell.value ?? ""
     }
 
-    private static func value(in row: Row, column: String, _ sharedStrings: SharedStrings?) -> String {
+    private static func value(in row: CoreXLSX.Row, column: String, _ sharedStrings: SharedStrings?) -> String {
         guard let cell = row.cells.first(where: { $0.reference.column.value == column }) else {
             return ""
         }
