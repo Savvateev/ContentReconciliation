@@ -33,7 +33,7 @@ struct SubscriptionCheckSheet: View {
             if searched {
                 GroupBox("Результат") {
                     if found.isEmpty {
-                        Text("Логин «\(login.trimmingCharacters(in: .whitespacesAndNewlines))» в данных приложения не найден.")
+                        Text("Нет логина")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(4)
@@ -88,7 +88,7 @@ private struct SubscriptionList: View {
                         .textSelection(.enabled)
                 }
             } else {
-                Text("Подписок нет или данные не загружены: нажмите «Обновить данные»")
+                Text("Логин есть, а подписки у него нет")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
