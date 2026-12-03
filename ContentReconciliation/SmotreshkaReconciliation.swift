@@ -71,15 +71,39 @@ enum SmotreshkaReconciliation {
         return trimmed.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? trimmed
     }
 
-    /// Ключ подписки для сравнения: текст в круглых скобках удаляется (включая вложенные),
-    /// затем нормализация. Например, «Третий Бандл + START (Абонемент) (Архив)» → «третий бандл + start».
+    /// Ключ подписки для сравнения.
+    /// 1. Исходное название (нормализованное) ищется в таблице синонимов: точные пары имеют приоритет.
+    /// 2. Иначе текст в круглых скобках удаляется (включая вложенные), и ключ снова ищется в таблице.
+    /// Так «Третий Бандл + START (Абонемент) (old ivi) (Архив)» не смешивается с парой «START(Новый день)».
     static func subscriptionKey(_ s: String) -> String {
-        var result = s
-        while let range = result.range(of: "\\([^()]*\\)", options: .regularExpression) {
-            result.removeSubrange(range)
+        let raw = normalize(s)
+        if let canonical = synonyms[raw] { return canonical }
+
+        var stripped = s
+        while let range = stripped.range(of: "\\([^()]*\\)", options: .regularExpression) {
+            stripped.removeSubrange(range)
         }
-        return normalize(result)
+        let key = normalize(stripped)
+        return synonyms[key] ?? key
     }
+
+    /// Пары названий, которые считаются одной подпиской. Левая часть — название из Смотрешки,
+    /// правая — из приложения (или наоборот). Ключи задаются в том виде, в каком названия приходят
+    /// (в нижнем регистре, пробелы схлопнуты); каноническое имя — левая часть.
+    static let synonyms: [String: String] = {
+        let pairs: [(String, String)] = [
+            ("третий бандл + ivi (абонемент) (архив)",           "третий бандл + start(новый день)"),
+            ("стандарт тм",                                      "[2026]стандарт+premier"),
+            ("комбо люкс + premier + amediateka (old лучшее от more.tv)", "[new3]комбо люкс + premier+лучшее от more.tv"),
+        ]
+        var map: [String: String] = [:]
+        for (a, b) in pairs {
+            let canonical = normalize(a)
+            map[canonical] = canonical
+            map[normalize(b)] = canonical
+        }
+        return map
+    }()
 
     /// Название подписки для сравнения: нижний регистр, пробелы схлопнуты.
     static func normalize(_ s: String) -> String {
