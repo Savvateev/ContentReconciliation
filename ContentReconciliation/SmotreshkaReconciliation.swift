@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import CoreXLSX
 
 /// Строка отчёта Смотрешки, которая участвует в сверке: без даты закрытия.
 struct SmotreshkaRow: Hashable {
