@@ -69,13 +69,41 @@ enum SmotreshkaReconciliation {
     }
 
     /// Совпадают ли две подписки (из Смотрешки и из приложения).
-    /// Сначала из названий удаляется всё в круглых и квадратных скобках (вложенные — тоже),
-    /// затем проверяется совпадение подстроки в любую сторону, без учёта регистра и пробелов.
+    /// 1. Из названий удаляется всё в круглых и квадратных скобках (вложенные — тоже).
+    /// 2. Очищенное название приводится к каноническому виду по таблице эквивалентных подписок.
+    /// 3. Проверяется совпадение подстроки в любую сторону, без учёта пробелов.
     static func sameSubscription(_ a: String, _ b: String) -> Bool {
-        let wa = strippedKey(a).filter { !$0.isWhitespace }
-        let wb = strippedKey(b).filter { !$0.isWhitespace }
+        let wa = canonicalSubscription(strippedKey(a)).filter { !$0.isWhitespace }
+        let wb = canonicalSubscription(strippedKey(b)).filter { !$0.isWhitespace }
         guard !wa.isEmpty, !wb.isEmpty else { return false }
         return wa.contains(wb) || wb.contains(wa)
+    }
+
+    /// Эквивалентные подписки: каждая строка — варианты одной подписки (Смотрешка и приложение).
+    /// Названия задаются уже без скобок; сравнение нечувствительно к регистру и пробелам.
+    static let equivalentSubscriptions: [[String]] = [
+        ["Комбо Люкс + PREMIER + Amediateka", "Комбо люкс + PREMIER+лучшее от more.tv"],
+        ["Третий Бандл + ivi", "Третий Бандл + START"],
+        ["Стандарт ТМ", "Стандарт+Premier"],
+        ["Наш Футбол HD", "МАТЧ ПРЕМЬЕР"],
+    ]
+
+    /// Нормализованный вариант названия → каноническое (первое в группе).
+    static let canonicalMap: [String: String] = {
+        var map: [String: String] = [:]
+        for group in equivalentSubscriptions {
+            guard let first = group.first else { continue }
+            let canonical = normalize(first)
+            for name in group {
+                map[normalize(name)] = canonical
+            }
+        }
+        return map
+    }()
+
+    /// Каноническое название: если очищенное название есть в таблице эквивалентных, берётся каноническое.
+    static func canonicalSubscription(_ key: String) -> String {
+        canonicalMap[key] ?? key
     }
 
     /// Название без скобок: текст в круглых и квадратных скобках удаляется, остальное нормализуется.
